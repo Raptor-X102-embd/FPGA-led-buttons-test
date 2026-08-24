@@ -1,0 +1,40 @@
+# Read source files with include path
+read -sv -Iheaders src/top_module.sv src/reset_sync.sv src/button_debounce.sv src/detect_edge.sv headers/edge_pkg.svh
+
+# Set parameters (optional)
+chparam -set CLK_HZ 25000000        top_module
+chparam -set BTN_ACTIVE_LOW 1       top_module
+chparam -set LED_BLINK_FREQ 1       top_module
+chparam -set PULSE_ON_PERCENT 50    top_module
+
+# Elaborate the design with the specified top module
+hierarchy -top top_module
+
+# Convert behavioural processes (always blocks) to RTL netlist
+proc
+
+# Perform global optimizations (constant propagation, dead code elimination, etc.)
+# You can add more aggressive options: opt -full -share -fast
+opt
+
+# Optional: flatten the hierarchy to allow cross-module optimizations.
+# This may improve area/timing but increases synthesis time and complicates debugging.
+# flatten
+
+# Technology mapping for ECP5 (Lattice)
+# Key flags:
+#   -abc9      : Use advanced ABC9 engine for better logic minimization and retiming.
+#   -dff       : Preserve DFF styles (async/sync reset) as inferred.
+#   -retime    : Enable register retiming to balance combinational delays (improves Fmax).
+#   -nobram    : Disable automatic BRAM inference (useful for testing or saving BRAM).
+#   -nodsp     : Disable automatic DSP inference (useful to force LUT-based arithmetic).
+synth_ecp5 -top top_module -json build/top_module.json -abc9 -dff
+
+# Uncomment the line below if you want to prohibit the use of BRAM and DSP blocks:
+# synth_ecp5 -top top_module -json build/top_module.json -abc9 -dff -retime -nobram -nodsp
+
+# Print detailed resource usage statistics (LUT, FF, BRAM, DSP, etc.) into the log
+# stat -tech ecp5
+
+# Optional: write a generic Verilog netlist for inspection (flattened, technology-independent)
+write_verilog -noattr build/synth_netlist.v
